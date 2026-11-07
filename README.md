@@ -1,4 +1,4 @@
-# vision-lab
+# ObjectDetection
 
 Real-time object detection from a webcam using a pretrained YOLO11 model (COCO dataset).
 Recognises people and everyday household items: bottle, book, cup, chair, laptop, phone, remote, etc.
@@ -43,8 +43,24 @@ python detect.py --find "person,trophy,storage box,mug"
 Short, concrete names work best. Default confidence is 0.25 here because YOLOE scores lower;
 lower it further if objects are missed.
 
+## Tracking and zone counting
+
+Every object gets an ID (`id:3 bottle`) that stays with it between frames (ByteTrack).
+The yellow rectangle is a counting zone: when an object's centre crosses into or out of it,
+the on-screen `in:` / `out:` tallies update and the terminal logs the event:
+
+```
+14:02:11  cup #4 left the zone
+14:02:19  person #1 entered the zone
+```
+
+Drag with the mouse in the window to redraw the zone (e.g. around your desk or a doorway).
+An object first seen already inside the zone isn't counted until it actually crosses the edge.
+Tracking costs a little speed (~7 fps with `yolo11s.pt`).
+
+Run the counting self-check with `python test_zone.py`.
+
 ## Ideas for next steps
 
-- Object tracking with IDs (`model.track`) and line/zone counting, like traffic-monitor demos
 - Train a custom model on your own objects (Roboflow dataset + `yolo train`)
 - Run on a Raspberry Pi / Jetson with a USB camera

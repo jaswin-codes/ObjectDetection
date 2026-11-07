@@ -6,10 +6,13 @@ Usage:
     python detect.py --source clip.mp4
     python detect.py --all           # show all 80 COCO classes, not just household ones
     python detect.py --find "trophy,storage box,mug"   # open-vocabulary: look for anything you name
-Press q to quit.
+Each object gets a tracking ID. Objects crossing into / out of the yellow zone are counted and
+logged in the terminal; drag with the mouse to redraw the zone. Press q to quit.
 """
 import argparse
 import os
+import time
+from collections import Counter
 
 import cv2
 from ultralytics import YOLO, YOLOE
@@ -49,22 +52,46 @@ def main():
         classes = None if args.all else [i for i, n in model.names.items() if n in HOUSEHOLD]
     is_image = args.source.lower().endswith((".jpg", ".jpeg", ".png"))
     window = "vision-lab (q to quit)"
+    opts = dict(conf=args.conf, classes=classes, verbose=False)
 
     if args.source.isdigit():
         # Read the camera ourselves: Ultralytics' threaded webcam loader was slow to start and kept
         # reconnecting on Windows ("Waiting for stream 0"). DirectShow also opens faster than the default MSMF.
-        results = (model(f, conf=args.conf, classes=classes, verbose=False)[0]
-                   for f in camera_frames(int(args.source)))
+        # track(persist=True) keeps the same ID on an object from frame to frame.
+        results = (model.track(f, persist=True, **opts)[0] for f in camera_frames(int(args.source)))
+    elif is_image:
+        results = model.predict(args.source, stream=True, **opts)
     else:
-        results = model.predict(args.source, stream=True, conf=args.conf, classes=classes, verbose=False)
+        results = model.track(args.source, stream=True, persist=True, **opts)
+
+    counter = ZoneCounter()
+    drag = {"counter": counter, "start": None}
+    cv2.namedWindow(window)
+    cv2.setMouseCallback(window, on_mouse, drag)
 
     for result in results:
         frame = result.plot()
-        counts = {}
-        for c in result.boxes.cls.tolist():
-            counts[model.names[int(c)]] = counts.get(model.names[int(c)], 0) + 1
+        h, w = frame.shape[:2]
+        if counter.zone is None:
+            counter.set_zone((w // 4, h // 4, 3 * w // 4, 3 * h // 4))
+
+        if result.boxes.id is not None:  # None on images and on frames with nothing tracked
+            ids = result.boxes.id.int().tolist()
+            for tid, c, (x1, y1, x2, y2) in zip(ids, result.boxes.cls.int().tolist(), result.boxes.xyxy.tolist()):
+                name = model.names[c]
+                event = counter.update(tid, name, (x1 + x2) / 2, (y1 + y2) / 2)
+                if event:
+                    print(f"{time.strftime('%H:%M:%S')}  {name} #{tid} {event} the zone", flush=True)
+
+        counts = Counter(model.names[int(c)] for c in result.boxes.cls.tolist())
         summary = "  ".join(f"{n}: {k}" for n, k in sorted(counts.items())) or "nothing detected"
         cv2.putText(frame, summary, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+        if not is_image:
+            x1, y1, x2, y2 = counter.zone
+            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 255), 2)
+            cv2.putText(frame, f"in: {fmt(counter.entered)}   out: {fmt(counter.left)}", (10, 60),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+            cv2.putText(frame, "drag to redraw zone", (10, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1)
         cv2.imshow(window, frame)
         cv2.setWindowProperty(window, cv2.WND_PROP_TOPMOST, 1)  # else it can open hidden behind other apps
         if cv2.waitKey(0 if is_image else 1) & 0xFF == ord("q"):
@@ -73,6 +100,45 @@ def main():
             break
     results.close()  # releases the camera even when we stop early
     cv2.destroyAllWindows()
+
+
+class ZoneCounter:
+    """Counts tracked objects whose box centre crosses into or out of a rectangle (x1, y1, x2, y2)."""
+
+    def __init__(self):
+        self.zone = None
+        self.inside = {}  # track id -> was its centre inside the zone last time we saw it
+        self.entered = Counter()  # class name -> crossings
+        self.left = Counter()
+
+    def set_zone(self, zone):
+        self.zone = zone
+        self.inside.clear()  # else everything already in a new zone would count as "entered"
+
+    def update(self, tid, name, cx, cy):
+        x1, y1, x2, y2 = self.zone
+        now = min(x1, x2) <= cx <= max(x1, x2) and min(y1, y2) <= cy <= max(y1, y2)
+        was = self.inside.get(tid)
+        self.inside[tid] = now
+        if was is None or was == now:
+            return None  # first sighting only sets the baseline; just real crossings count
+        (self.entered if now else self.left)[name] += 1
+        return "entered" if now else "left"
+
+
+def on_mouse(event, x, y, flags, drag):
+    if event == cv2.EVENT_LBUTTONDOWN:
+        drag["start"] = (x, y)
+    elif drag["start"] and event in (cv2.EVENT_MOUSEMOVE, cv2.EVENT_LBUTTONUP):
+        sx, sy = drag["start"]
+        if abs(x - sx) > 10 and abs(y - sy) > 10:  # ignore plain clicks
+            drag["counter"].set_zone((sx, sy, x, y))
+        if event == cv2.EVENT_LBUTTONUP:
+            drag["start"] = None
+
+
+def fmt(counter):
+    return ", ".join(f"{n} {k}" for n, k in sorted(counter.items())) or "-"
 
 
 def camera_frames(index):
