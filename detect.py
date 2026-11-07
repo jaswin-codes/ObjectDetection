@@ -42,6 +42,7 @@ def main():
         summary = "  ".join(f"{n}: {k}" for n, k in sorted(counts.items())) or "nothing detected"
         cv2.putText(frame, summary, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
         cv2.imshow("vision-lab (q to quit)", frame)
+        cv2.setWindowProperty("vision-lab (q to quit)", cv2.WND_PROP_TOPMOST, 1)  # else it can open hidden behind other apps
         if cv2.waitKey(0 if result.path.lower().endswith((".jpg", ".jpeg", ".png")) else 1) & 0xFF == ord("q"):
             break
     cv2.destroyAllWindows()
