@@ -1,2 +1,4 @@
 ultralytics>=8.3
 opencv-python
+# text encoder for --find (YOLOE open-vocabulary mode)
+clip @ git+https://github.com/ultralytics/CLIP.git

@@ -5,13 +5,14 @@ Usage:
     python detect.py --source 1      # second camera
     python detect.py --source clip.mp4
     python detect.py --all           # show all 80 COCO classes, not just household ones
+    python detect.py --find "trophy,storage box,mug"   # open-vocabulary: look for anything you name
 Press q to quit.
 """
 import argparse
 import os
 
 import cv2
-from ultralytics import YOLO
+from ultralytics import YOLO, YOLOE
 
 # COCO class names the pretrained model already knows; trimmed to people + household items.
 HOUSEHOLD = {
@@ -28,12 +29,24 @@ def main():
     p.add_argument("--source", default="0", help="camera index, video path or image path")
     p.add_argument("--model", default="yolo11s.pt",
                    help="weights, downloaded on first run: yolo11n.pt (fastest), yolo11s.pt, yolo11m.pt (most accurate)")
-    p.add_argument("--conf", type=float, default=0.5, help="min confidence 0-1; raise it to cut wrong labels")
+    p.add_argument("--conf", type=float,
+                   help="min confidence 0-1 (default 0.5, or 0.25 with --find); raise it to cut wrong labels")
     p.add_argument("--all", action="store_true", help="detect all 80 COCO classes")
+    p.add_argument("--find", help='open-vocabulary mode: comma-separated things to look for, e.g. "trophy,storage box,mug"')
     args = p.parse_args()
+    if args.conf is None:
+        args.conf = 0.25 if args.find else 0.5  # YOLOE scores run lower than COCO YOLO
 
-    model = YOLO(args.model)
-    classes = None if args.all else [i for i, n in model.names.items() if n in HOUSEHOLD]
+    if args.find:
+        names = [n.strip() for n in args.find.split(",") if n.strip()]
+        if not names:
+            raise SystemExit("--find needs at least one object name")
+        model = YOLOE("yoloe-11s-seg.pt")  # matches boxes against text prompts, so any name works
+        model.set_classes(names, model.get_text_pe(names))
+        classes = None
+    else:
+        model = YOLO(args.model)
+        classes = None if args.all else [i for i, n in model.names.items() if n in HOUSEHOLD]
     is_image = args.source.lower().endswith((".jpg", ".jpeg", ".png"))
     window = "vision-lab (q to quit)"
 

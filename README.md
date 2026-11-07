@@ -30,7 +30,18 @@ Press `q` (or close the window) to quit. Model weights download automatically on
 | `yolo11m.pt` | ~3.5 | most accurate |
 
 The model only knows the 80 COCO classes, so an unknown object (e.g. a trophy) gets the
-closest known label (bottle). Raising `--conf` hides weak guesses; teaching it new objects needs custom training.
+closest known label (bottle). Raising `--conf` hides weak guesses.
+
+## Open-vocabulary mode
+
+Name any objects and it looks for just those, no training needed (YOLOE, ~6 fps on CPU):
+
+```bash
+python detect.py --find "person,trophy,storage box,mug"
+```
+
+Short, concrete names work best. Default confidence is 0.25 here because YOLOE scores lower;
+lower it further if objects are missed.
 
 ## Ideas for next steps
 
