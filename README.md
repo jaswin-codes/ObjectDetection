@@ -85,6 +85,23 @@ If the camera turns away from the target, add `--flip-pan` or `--flip-tilt`. If 
 Angle limits are in the firmware and in `follow.py`; set them to suit your mount.
 Run the control self-check with `python test_follow.py`.
 
+## ROS 2 simulation
+
+A Gazebo model of the pan-tilt camera watching a person walk back and forth (ROS 2 Jazzy, WSL Ubuntu 24.04).
+From PowerShell:
+
+```bash
+wsl -d Ubuntu-24.04 -- bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_sim.sh
+```
+
+| Topic | Type | Use |
+|---|---|---|
+| `/camera/image_raw` | `sensor_msgs/Image` | Camera on the tilt link, 640x480 |
+| `/joint_states` | `sensor_msgs/JointState` | Current pan and tilt, radians |
+| `/pan_cmd`, `/tilt_cmd` | `std_msgs/Float64` | Target angle in radians, 0 is centre |
+
+Joint limits match the real mount: pan +-70 degrees, tilt +-40 degrees.
+
 ## Ideas for next steps
 
 - Train a custom model on your own objects (Roboflow dataset + `yolo train`)
