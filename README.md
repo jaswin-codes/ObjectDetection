@@ -60,6 +60,31 @@ Tracking costs a little speed (~7 fps with `yolo11s.pt`).
 
 Run the counting self-check with `python test_zone.py`.
 
+## Pan-tilt follower
+
+`follow.py` sends servo angles to an Arduino so the camera keeps an object centred.
+
+| From | To |
+|---|---|
+| Pan servo signal | Arduino D9 |
+| Tilt servo signal | Arduino D10 |
+| Servo red (both) | External 5 V supply, 2 A or more |
+| Servo brown/black (both) | Supply GND **and** Arduino GND |
+
+Don't power the servos from the Arduino's 5V pin: they can draw enough to reset the board.
+
+Upload `firmware/pan_tilt/pan_tilt.ino`, then:
+
+```bash
+python follow.py --dry-run                                  # no hardware, shows angles
+python follow.py --port COM5 --source http://PHONE_IP:4747/video
+```
+
+In `--dry-run` nothing physically moves, so the angles run to their limits. That's expected.
+If the camera turns away from the target, add `--flip-pan` or `--flip-tilt`. If it oscillates, lower `--gain`.
+Angle limits are in the firmware and in `follow.py`; set them to suit your mount.
+Run the control self-check with `python test_follow.py`.
+
 ## Ideas for next steps
 
 - Train a custom model on your own objects (Roboflow dataset + `yolo train`)
