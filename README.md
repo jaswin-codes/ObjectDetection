@@ -102,6 +102,40 @@ wsl -d Ubuntu-24.04 -- bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros
 
 Joint limits match the real mount: pan +-70 degrees, tilt +-40 degrees.
 
+### Following the person
+
+Two nodes make the simulated camera follow the walker. The detector publishes the target's offset from centre on
+`/target_offset`; the controller turns that into `/pan_cmd` and `/tilt_cmd`. Neither knows about Gazebo.
+
+The detector needs `ultralytics` in a WSL virtual environment at `~/pan_tilt_venv`, created with
+`--system-site-packages` so `rclpy` stays importable. Keep `numpy<2` and `opencv-python<4.12`, because the ROS
+message libraries are built against NumPy 1.x.
+
+```bash
+wsl -d Ubuntu-24.04 -- bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_sim.sh follow:=true delay:=0.3
+```
+
+`delay` adds control lag in seconds (default 0), `gain` sets how much of the error is corrected per frame (default 0.8),
+and `headless:=true` runs without a window. With the sim running, print the tracking error from a second terminal:
+
+```bash
+wsl -d Ubuntu-24.04 -- bash -c "source /opt/ros/jazzy/setup.bash; source ~/pan_tilt_ws/install/setup.bash; ros2 run pan_tilt_sim measure_follow.py"
+```
+
+Measured headless over three 11 s walk loops, 640 px wide frame:
+
+| Case | Runs | Mean horizontal error | Max | Frames lost |
+|---|---|---|---|---|
+| Camera held still (`gain:=0`) | 1 | 177 px | 292 px | 1.7% |
+| Following, no added lag | 2 | 30-32 px | 59-91 px | 0% |
+| Following, 300 ms added lag | 3 | 59-61 px | 119-282 px | 0-1.7% |
+
+The pass bar was under 64 px (10% of the frame) with under 5% of frames lost. Lag is handled by subtracting what was
+already commanded since the image was taken; without that, the loop oscillated at 300 ms. That relies on image stamps
+being accurate: here the lag is added after stamping, whereas phone or Wi-Fi lag happens before it, so real hardware
+will need a capture-time stamp or a known latency offset. The sim has no servo slop or wobble either, so expect to lower
+`gain` on real hardware.
+
 ## Ideas for next steps
 
 - Train a custom model on your own objects (Roboflow dataset + `yolo train`)
