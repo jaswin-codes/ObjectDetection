@@ -1,5 +1,5 @@
 """Self-check for the follower's control logic. Run: python test_follow.py"""
-from follow import pick, step
+from follow_control import pick, step
 
 limits = (20, 160)
 assert step(90, 0.02, 60, limits, 0.3, 0.05) == 90  # inside the deadband: don't move
