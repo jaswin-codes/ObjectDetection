@@ -3,3 +3,4 @@ opencv-python
 lap  # used by the object tracker
 # text encoder for --find (YOLOE open-vocabulary mode)
 clip @ git+https://github.com/ultralytics/CLIP.git
+pyserial  # talks to the Arduino in follow.py
