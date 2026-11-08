@@ -6,4 +6,5 @@ source /opt/ros/jazzy/setup.bash
 mkdir -p ~/pan_tilt_ws && cd ~/pan_tilt_ws
 colcon build --symlink-install --base-paths "$(dirname "$(realpath "$0")")" --event-handlers console_direct- > /dev/null
 source install/setup.bash
+source ~/pan_tilt_venv/bin/activate  # the detector's ultralytics; built after colcon so the build uses system Python
 exec ros2 launch pan_tilt_sim sim.launch.py "$@"
