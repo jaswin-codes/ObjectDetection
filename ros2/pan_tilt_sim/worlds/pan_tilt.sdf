@@ -1,0 +1,122 @@
+<?xml version="1.0"?>
+<!-- Pan-tilt camera on a post, watching a person walk back and forth. -->
+<sdf version="1.9">
+  <world name="pan_tilt">
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <light type="directional" name="sun">
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground">
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry></collision>
+        <visual name="v">
+          <geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry>
+          <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="pan_tilt">
+      <pose>0 0 1.0 0 0 0</pose>
+      <joint name="mount" type="fixed"><parent>world</parent><child>base</child></joint>
+
+      <link name="base">
+        <inertial><mass>1.0</mass></inertial>
+        <visual name="v"><geometry><cylinder><radius>0.04</radius><length>0.06</length></cylinder></geometry></visual>
+      </link>
+
+      <link name="pan_link">
+        <pose>0 0 0.05 0 0 0</pose>
+        <inertial>
+          <mass>0.05</mass>
+          <inertia><ixx>1e-4</ixx><iyy>1e-4</iyy><izz>1e-4</izz></inertia>
+        </inertial>
+        <visual name="v"><geometry><box><size>0.04 0.06 0.04</size></box></geometry></visual>
+      </link>
+      <joint name="pan" type="revolute">
+        <parent>base</parent><child>pan_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <!-- +-70 degrees: matches PAN_LIMITS (20-160) around centre 90 -->
+          <limit><lower>-1.2217</lower><upper>1.2217</upper></limit>
+          <dynamics><damping>0.05</damping></dynamics>
+        </axis>
+      </joint>
+
+      <link name="tilt_link">
+        <pose>0 0 0.09 0 0 0</pose>
+        <inertial>
+          <mass>0.05</mass>
+          <inertia><ixx>1e-4</ixx><iyy>1e-4</iyy><izz>1e-4</izz></inertia>
+        </inertial>
+        <visual name="v"><geometry><box><size>0.03 0.08 0.03</size></box></geometry></visual>
+        <sensor name="camera" type="camera">
+          <pose>0.02 0 0 0 0 0</pose>
+          <topic>camera/image_raw</topic>
+          <update_rate>15</update_rate>
+          <always_on>true</always_on>
+          <camera>
+            <horizontal_fov>1.0472</horizontal_fov>
+            <image><width>640</width><height>480</height></image>
+            <clip><near>0.05</near><far>50</far></clip>
+          </camera>
+        </sensor>
+      </link>
+      <joint name="tilt" type="revolute">
+        <parent>pan_link</parent><child>tilt_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <!-- +-40 degrees: matches TILT_LIMITS (50-130) around centre 90 -->
+          <limit><lower>-0.6981</lower><upper>0.6981</upper></limit>
+          <dynamics><damping>0.05</damping></dynamics>
+        </axis>
+      </joint>
+
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>pan</joint_name>
+        <topic>pan_cmd</topic>
+        <p_gain>2</p_gain><i_gain>0</i_gain><d_gain>0.05</d_gain>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>tilt</joint_name>
+        <topic>tilt_cmd</topic>
+        <p_gain>2</p_gain><i_gain>0</i_gain><d_gain>0.05</d_gain>
+      </plugin>
+      <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+        <topic>joint_states</topic>
+      </plugin>
+    </model>
+
+    <actor name="walker">
+      <skin>
+        <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
+      </skin>
+      <animation name="walk">
+        <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/tip/files/meshes/walk.dae</filename>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walk" tension="0.6">
+          <waypoint><time>0</time><pose>4 -2 1 0 0 1.57</pose></waypoint>
+          <waypoint><time>5</time><pose>4 2 1 0 0 1.57</pose></waypoint>
+          <waypoint><time>5.5</time><pose>4 2 1 0 0 -1.57</pose></waypoint>
+          <waypoint><time>10.5</time><pose>4 -2 1 0 0 -1.57</pose></waypoint>
+          <waypoint><time>11</time><pose>4 -2 1 0 0 1.57</pose></waypoint>
+        </trajectory>
+      </script>
+    </actor>
+  </world>
+</sdf>
