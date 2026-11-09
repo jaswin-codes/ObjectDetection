@@ -1,4 +1,5 @@
 """Follower control logic. No third-party imports, so the ROS 2 nodes and follow.py can share it."""
+import math
 
 
 def step(angle, error, fov, limits, gain, deadband):
@@ -14,3 +15,8 @@ def pick(candidates, locked):
         if c[0] == locked:
             return c
     return max(candidates, key=lambda c: c[1], default=None)
+
+
+def to_servo(radians, sign):
+    """Radians from centre to the firmware's whole degrees, where 90 is centre."""
+    return round(90 + sign * math.degrees(radians))

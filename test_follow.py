@@ -1,5 +1,5 @@
 """Self-check for the follower's control logic. Run: python test_follow.py"""
-from follow_control import pick, step
+from follow_control import pick, step, to_servo
 
 limits = (20, 160)
 assert step(90, 0.02, 60, limits, 0.3, 0.05) == 90  # inside the deadband: don't move
@@ -19,4 +19,7 @@ assert pick([small, big], None) == big  # no lock: biggest
 assert pick([small, big], 1) == small  # stays on the locked target
 assert pick([small, big], 7) == big  # lock lost: biggest
 assert pick([], 1) is None
+assert to_servo(0, -1) == 90  # centre
+assert to_servo(1.2217, -1) == 20  # +70 degrees left is the firmware's pan minimum
+assert to_servo(0.6981, 1) == 130  # 40 degrees down is its tilt maximum
 print("follow control OK")
