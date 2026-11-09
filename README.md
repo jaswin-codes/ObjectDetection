@@ -136,6 +136,29 @@ being accurate: here the lag is added after stamping, whereas phone or Wi-Fi lag
 will need a capture-time stamp or a known latency offset. The sim has no servo slop or wobble either, so expect to lower
 `gain` on real hardware.
 
+## ROS 2 on the real mount
+
+The detector and controller are the same nodes as the simulation. `camera_node.py` replaces Gazebo's camera and
+`serial_node.py` replaces its joints. WSL can't open COM ports directly, so the serial node pipes commands to
+`ros2/serial_bridge.py`, which it starts on Windows using this repo's `.venv`.
+
+Flash `firmware/pan_tilt` to the Arduino, wire it as in the pan-tilt section, start the phone camera stream, then run:
+
+```bash
+wsl -d Ubuntu-24.04 -- bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_real.sh port:=COM5 source:=http://PHONE_IP:4747/video
+```
+
+Close the Arduino Serial Monitor first, because only one program can hold the port. On first run, keep the mount clear
+of anything it could hit. The servo jumps to its new angle at full speed.
+
+| Argument | Default | Use |
+|---|---|---|
+| `flip_pan`, `flip_tilt` | `false` | Set to `true` if the camera turns away from the target |
+| `gain` | `0.3` | Lower it if the camera oscillates |
+| `latency` | `0.0` | Stream delay in seconds, so the controller allows for it. Measure with a stopwatch on screen |
+| `fov_x`, `fov_y` | `1.047`, `0.785` | Camera field of view in radians. Measure yours if tracking overshoots |
+| `target` | `person` | COCO class to follow |
+
 ## Ideas for next steps
 
 - Train a custom model on your own objects (Roboflow dataset + `yolo train`)
