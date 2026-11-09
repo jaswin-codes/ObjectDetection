@@ -159,6 +159,22 @@ of anything it could hit. The servo jumps to its new angle at full speed.
 | `fov_x`, `fov_y` | `1.047`, `0.785` | Camera field of view in radians. Measure yours if tracking overshoots |
 | `target` | `person` | COCO class to follow |
 
+## Simulated arm
+
+A Panda arm planned by MoveIt 2 in Gazebo, with a table, a red block and a fixed overhead camera. Needs `ros-jazzy-moveit`, `ros-jazzy-moveit-resources-panda-moveit-config`, `ros-jazzy-ros2-controllers` and `ros-jazzy-gz-ros2-control`.
+
+```powershell
+wsl -d Ubuntu-24.04 -- env LAUNCH_PACKAGE=arm_sim LAUNCH_FILE=arm.launch.py bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_sim.sh headless:=true
+```
+
+About a minute after launch, in a second terminal, plan and move the arm, then find the block in the camera image:
+
+```powershell
+wsl -d Ubuntu-24.04 -- bash -c 'source ~/pan_tilt_ws/install/setup.bash; ros2 run arm_sim move_check.py; ros2 run arm_sim scene_check.py'
+```
+
+Measured headless in WSL: both MoveIt goals executed with a worst joint error under 0.01 rad, the block centre was 1.2 px from the pinhole prediction, real-time factor was about 1.0, and memory peaked at 1.6 GB. The link masses are rough placeholders and the fingers are not controlled yet.
+
 ## Ideas for next steps
 
 - Train a custom model on your own objects (Roboflow dataset + `yolo train`)
