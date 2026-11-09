@@ -173,7 +173,25 @@ About a minute after launch, in a second terminal, plan and move the arm, then f
 wsl -d Ubuntu-24.04 -- bash -c 'source ~/pan_tilt_ws/install/setup.bash; ros2 run arm_sim move_check.py; ros2 run arm_sim scene_check.py'
 ```
 
-Measured headless in WSL: both MoveIt goals executed with a worst joint error under 0.01 rad, the block centre was 1.2 px from the pinhole prediction, real-time factor was about 1.0, and memory peaked at 1.6 GB. The link masses are rough placeholders and the fingers are not controlled yet.
+Measured headless in WSL: both MoveIt goals executed with a worst joint error under 0.01 rad, the block centre was 1.2 px from the pinhole prediction, and memory peaked at 1.6 GB. The link masses are rough placeholders.
+
+### Pick and place
+
+With the simulation running, move to a typed coordinate, calibrate the camera, then pick from random positions:
+
+```powershell
+wsl -d Ubuntu-24.04 -- bash -c 'source ~/pan_tilt_ws/install/setup.bash; ros2 run arm_sim move_to.py 0.4 0.1 0.2; ros2 run arm_sim calibrate.py; ros2 run arm_sim pick_place.py 10'
+```
+
+`calibrate.py` places the block at nine known spots to fit the pixel-to-table homography and saves it to `~/.ros/arm_sim_homography.json`. The picks use real contact and friction, with no attaching the block to the gripper.
+
+| Check | Measured |
+|---|---|
+| Move to five typed coordinates | Worst error under 0.1 mm, from Gazebo's joint angles |
+| Block position from the camera, 20 random spots | Mean 0.6 mm, worst 1.2 mm |
+| Pick and place, 10 random positions | 9 of 10, placed within 9 mm of the target |
+
+The block always starts square to the gripper. The one failed pick was the straight-line planner refusing the lift near the arm's base. The simulation slows to between 0.15 and 0.9× real time during a run.
 
 ## Ideas for next steps
 
