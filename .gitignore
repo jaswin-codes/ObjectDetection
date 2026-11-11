@@ -3,3 +3,6 @@ runs/
 __pycache__/
 .venv/
 *.ts
+# Local secrets and OneNote stubs
+.env
+*.onetoc2
