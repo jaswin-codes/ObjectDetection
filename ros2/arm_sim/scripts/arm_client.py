@@ -97,12 +97,15 @@ class Arm(Node):
                   for n, p in zip(ARM_JOINTS, HOME)]
         return self._run(Constraints(joint_constraints=joints), "ompl", "", 0.5)
 
-    def move_tcp(self, x, y, z, speed=0.3):
-        """Move the fingertip midpoint in a straight line to (x, y, z) in world, fingers down.
+    def move_tcp(self, x, y, z, speed=0.3, yaw=0.0):
+        """Move the fingertip midpoint in a straight line to (x, y, z) in world, fingers down, turned yaw about vertical.
 
         Straight lines keep the arm's posture; OMPL pose goals pick random ones, some right on a joint limit.
+        A refused line is retried once at half speed.
         """
-        qx, qy, qz, qw = DOWN_QUAT
+        c, s = math.cos(yaw / 2), math.sin(yaw / 2)
+        bx, by, bz, bw = DOWN_QUAT
+        qx, qy, qz, qw = c * bx - s * by, c * by + s * bx, c * bz + s * bw, c * bw - s * bz  # Rz(yaw) * DOWN_QUAT
         pose = Pose()
         pose.position.x, pose.position.y, pose.position.z = x, y, z + TCP_OFFSET  # link8's z points down here
         pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w = qx, qy, qz, qw
@@ -117,7 +120,8 @@ class Arm(Node):
                                             absolute_z_axis_tolerance=0.01)
         orientation.header.frame_id = "world"
         constraints = Constraints(position_constraints=[position], orientation_constraints=[orientation])
-        return self._run(constraints, "pilz_industrial_motion_planner", "LIN", speed)
+        return (self._run(constraints, "pilz_industrial_motion_planner", "LIN", speed)
+                or self._run(constraints, "pilz_industrial_motion_planner", "LIN", speed / 2))
 
     def tcp(self):
         """Where the fingertip midpoint really is, from the joint angles Gazebo reports."""
@@ -150,9 +154,10 @@ class Arm(Node):
         raise RuntimeError("no image on /camera/image_raw")
 
 
-def set_block(x, y, z=0.025):
-    """Teleport the block in Gazebo."""
-    request = f'name: "block", position: {{x: {x}, y: {y}, z: {z}}}, orientation: {{w: 1}}'
+def set_block(x, y, z=0.025, yaw=0.0):
+    """Teleport the block in Gazebo, turned yaw about vertical."""
+    request = (f'name: "block", position: {{x: {x}, y: {y}, z: {z}}}, '
+               f'orientation: {{z: {math.sin(yaw / 2)}, w: {math.cos(yaw / 2)}}}')
     subprocess.run(["gz", "service", "-s", "/world/arm_table/set_pose", "--reqtype", "gz.msgs.Pose",
                     "--reptype", "gz.msgs.Boolean", "--timeout", "3000", "--req", request],
                    check=True, capture_output=True)

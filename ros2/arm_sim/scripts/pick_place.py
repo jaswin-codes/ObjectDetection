@@ -4,6 +4,7 @@
 Success is judged from the block's true pose in Gazebo, never from the arm's own view.
 Usage: pick_place.py [trials] [seed]   (exit code 0 only if at least 80% succeed)
 """
+import math
 import random
 import sys
 
@@ -11,7 +12,7 @@ import numpy as np
 import rclpy
 
 from arm_client import GRIPPER_OPEN, Arm, block_position, set_block
-from block_vision import find_block, load_homography, pixel_to_table
+from block_vision import block_yaw, find_block, load_homography, pixel_to_table
 
 PLACE_XY = (0.35, -0.32)
 TRAVEL_Z = 0.16
@@ -22,12 +23,12 @@ BLOCK_HALF_WIDTH = 0.025
 CLOSE_TARGET = 0.015  # below the block's half width, so the fingers keep squeezing
 
 
-def pick_and_place(arm, x, y):
-    """Run one cycle at the estimated block position; returns the step that failed, or None."""
+def pick_and_place(arm, x, y, yaw=0.0):
+    """Run one cycle at the estimated block position and angle; returns the step that failed, or None."""
     px, py = PLACE_XY
     steps = [
-        ("approach", lambda: arm.move_tcp(x, y, TRAVEL_Z, speed=0.5)),
-        ("descend", lambda: arm.move_tcp(x, y, GRASP_Z, speed=0.2)),
+        ("approach", lambda: arm.move_tcp(x, y, TRAVEL_Z, speed=0.5, yaw=yaw)),
+        ("descend", lambda: arm.move_tcp(x, y, GRASP_Z, speed=0.2, yaw=yaw)),
     ]
     for name, step in steps:
         if not step():
@@ -36,15 +37,15 @@ def pick_and_place(arm, x, y):
     if width < BLOCK_HALF_WIDTH - 0.005:
         return f"grasp (fingers closed to {width:.3f})"
     steps = [
-        ("lift", lambda: arm.move_tcp(x, y, TRAVEL_Z, speed=0.2)),
-        ("carry", lambda: arm.move_tcp(px, py, TRAVEL_Z, speed=0.3)),
-        ("lower", lambda: arm.move_tcp(px, py, RELEASE_Z, speed=0.2)),
+        ("lift", lambda: arm.move_tcp(x, y, TRAVEL_Z, speed=0.2, yaw=yaw)),
+        ("carry", lambda: arm.move_tcp(px, py, TRAVEL_Z, speed=0.3, yaw=yaw)),
+        ("lower", lambda: arm.move_tcp(px, py, RELEASE_Z, speed=0.2, yaw=yaw)),
     ]
     for name, step in steps:
         if not step():
             return name
     arm.gripper(GRIPPER_OPEN)
-    return None if arm.move_tcp(px, py, TRAVEL_Z, speed=0.2) else "retreat"
+    return None if arm.move_tcp(px, py, TRAVEL_Z, speed=0.2, yaw=yaw) else "retreat"
 
 
 def main():
@@ -62,19 +63,23 @@ def main():
             print(f"trial {trial}: could not go home")
             continue
         true_x, true_y = rng.uniform(0.32, 0.54), rng.uniform(-0.2, 0.2)
-        set_block(true_x, true_y)
-        pixel = find_block(arm.fresh_frame())
+        true_yaw = rng.uniform(-math.pi / 4, math.pi / 4)  # a square repeats every 90 degrees
+        set_block(true_x, true_y, yaw=true_yaw)
+        frame = arm.fresh_frame()
+        pixel = find_block(frame)
         if pixel is None:
             print(f"trial {trial}: block not seen")
             continue
         x, y = pixel_to_table(H, pixel)
-        failed = pick_and_place(arm, x, y)
+        yaw = block_yaw(frame, H)
+        failed = pick_and_place(arm, x, y, yaw)
         arm.wait(1.0)
         final = block_position()
         off = float(np.hypot(final[0] - PLACE_XY[0], final[1] - PLACE_XY[1]))
         success = failed is None and off <= PLACE_RADIUS and abs(final[2] - BLOCK_HALF_WIDTH) < 0.01
         wins += success
-        print(f"trial {trial}: start=({true_x:.3f},{true_y:.3f}) detect_err={np.hypot(x - true_x, y - true_y) * 1000:.1f}mm "
+        print(f"trial {trial}: start=({true_x:.3f},{true_y:.3f},{math.degrees(true_yaw):.0f}deg) "
+              f"detect_err={np.hypot(x - true_x, y - true_y) * 1000:.1f}mm yaw_err={math.degrees(yaw - true_yaw):.1f}deg "
               f"final=({final[0]:.3f},{final[1]:.3f},{final[2]:.3f}) off_target={off * 1000:.1f}mm "
               f"{'OK' if success else 'FAIL ' + str(failed)}", flush=True)
     print(f"{wins}/{trials} picks succeeded")

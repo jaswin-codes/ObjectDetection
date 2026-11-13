@@ -8,10 +8,22 @@ import numpy as np
 HOMOGRAPHY_PATH = os.path.expanduser("~/.ros/arm_sim_homography.json")
 
 
+def _red_mask(rgb):
+    r, g, b = (rgb[..., i].astype(int) for i in range(3))
+    return ((r > 120) & (g < 70) & (b < 70)).astype(np.uint8)
+
+
+def block_yaw(rgb, H):
+    """The block's rotation about the vertical in world, in [-pi/4, pi/4): a square looks the same every 90 degrees."""
+    contours, _ = cv2.findContours(_red_mask(rgb), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    corners = [pixel_to_table(H, p) for p in cv2.boxPoints(cv2.minAreaRect(max(contours, key=cv2.contourArea)))]
+    angle = np.arctan2(corners[1][1] - corners[0][1], corners[1][0] - corners[0][0])
+    return (angle + np.pi / 4) % (np.pi / 2) - np.pi / 4
+
+
 def find_block(rgb):
     """Pixel centre (u, v) of the largest red blob, or None."""
-    r, g, b = (rgb[..., i].astype(int) for i in range(3))
-    mask = ((r > 120) & (g < 70) & (b < 70)).astype(np.uint8)
+    mask = _red_mask(rgb)
     count, _, stats, centroids = cv2.connectedComponentsWithStats(mask, connectivity=8)
     if count < 2:
         return None
