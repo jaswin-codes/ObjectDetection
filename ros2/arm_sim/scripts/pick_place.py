@@ -17,7 +17,7 @@ from block_vision import block_yaw, find_block, load_homography, pixel_to_table
 PLACE_XY = (0.35, -0.32)
 TRAVEL_Z = 0.16
 GRASP_Z = 0.03
-RELEASE_Z = 0.035  # block centre at release, so it drops about a centimetre at most
+RELEASE_Z = GRASP_Z  # fingertip height at release: the block is set down on the table, not dropped
 PLACE_RADIUS = 0.025
 BLOCK_HALF_WIDTH = 0.025
 SQUEEZE = 0.003  # how far below the block's half width the fingers aim; the block can wander this far off-centre
