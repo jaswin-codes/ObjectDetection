@@ -167,5 +167,10 @@ def set_block(x, y, z=0.025, yaw=0.0):
 
 def block_position():
     """The block's true position, straight from Gazebo."""
-    out = subprocess.run(["gz", "model", "-m", "block", "-p"], check=True, capture_output=True, text=True).stdout
-    return [float(v) for v in re.findall(r"\[([^\]\[]+)\]", out)[-2].split()]
+    for _ in range(5):  # gz sometimes answers with nothing while the sim is busy
+        out = subprocess.run(["gz", "model", "-m", "block", "-p"], check=True, capture_output=True, text=True).stdout
+        found = re.findall(r"\[([^\]\[]+)\]", out)
+        if len(found) >= 2:
+            return [float(v) for v in found[-2].split()]
+        time.sleep(0.5)
+    raise RuntimeError("gz model returned no block pose")
