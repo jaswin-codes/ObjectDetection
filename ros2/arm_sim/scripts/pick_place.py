@@ -20,7 +20,7 @@ GRASP_Z = 0.03
 RELEASE_Z = 0.035  # block centre at release, so it drops about a centimetre at most
 PLACE_RADIUS = 0.025
 BLOCK_HALF_WIDTH = 0.025
-CLOSE_TARGET = 0.015  # below the block's half width, so the fingers keep squeezing
+SQUEEZE = 0.003  # how far below the block's half width the fingers aim; the block can wander this far off-centre
 
 
 def pick_and_place(arm, x, y, yaw=0.0):
@@ -33,8 +33,8 @@ def pick_and_place(arm, x, y, yaw=0.0):
     for name, step in steps:
         if not step():
             return name
-    width = arm.gripper(CLOSE_TARGET)
-    if width < BLOCK_HALF_WIDTH - 0.005:
+    width = arm.gripper(BLOCK_HALF_WIDTH - SQUEEZE)
+    if width < BLOCK_HALF_WIDTH - SQUEEZE / 2:  # fingers that reach their target have nothing between them
         return f"grasp (fingers closed to {width:.3f})"
     steps = [
         ("lift", lambda: arm.move_tcp(x, y, TRAVEL_Z, speed=0.2, yaw=yaw)),
