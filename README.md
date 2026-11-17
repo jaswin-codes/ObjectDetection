@@ -193,7 +193,7 @@ wsl -d Ubuntu-24.04 -- bash -c 'source ~/pan_tilt_ws/install/setup.bash; ros2 ru
 | Pick and place, 2 × 10 random positions and random block angles | 20 of 20, placed within 25 mm of the target (worst 24 mm) |
 | Block angle from the camera, 20 trials | Worst error 0.7° |
 
-The camera gives the block's angle from its outline, and the gripper turns to match; a square repeats every 90°, so angles run from -45° to 45°. A straight-line move the planner refuses is retried once at half speed, which recovered every refusal in the 20 trials. The simulation slows to between 0.15 and 0.9× real time during a run.
+The camera gives the block's angle from its outline, and the gripper turns to match; a square repeats every 90°, so angles run from -45° to 45°. A straight-line move the planner refuses is retried once at half speed, which recovered every refusal in the 20 trials. The placement error comes mostly from the grip: in most grasps one finger stays at its open limit and the block sits about 10 mm off-centre between the fingers, and it can shift further during the lift. The simulation slows to between 0.15 and 0.9× real time during a run.
 
 ## Ideas for next steps
 
