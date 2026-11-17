@@ -23,7 +23,9 @@ HOME = [0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785]
 TCP_OFFSET = 0.1034
 # fingers pointing straight down, closing along world y
 DOWN_QUAT = (0.92388, -0.38268, 0.0, 0.0)
-GRIPPER_OPEN = 0.04
+# not the joint limit (0.04): a finger parked on its limit sometimes ignores the next close command in Gazebo,
+# and the other finger then shoves the block 10 mm off-centre
+GRIPPER_OPEN = 0.035
 
 
 class Arm(Node):
