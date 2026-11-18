@@ -16,7 +16,7 @@ from block_vision import block_yaw, find_block, load_homography, pixel_to_table
 
 PLACE_XY = (0.35, -0.32)
 TRAVEL_Z = 0.16
-GRASP_Z = 0.03
+GRASP_Z = 0.025  # the pads (20 mm tall, centred on the fingertip point) centre on the block, so it cannot pivot
 RELEASE_Z = GRASP_Z  # fingertip height at release: the block is set down on the table, not dropped
 PLACE_RADIUS = 0.025
 BLOCK_HALF_WIDTH = 0.025
