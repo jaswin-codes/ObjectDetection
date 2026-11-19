@@ -26,12 +26,16 @@ SQUEEZE = 0.003  # how far below the block's half width the fingers aim; the blo
 def pick_and_place(arm, x, y, yaw=0.0):
     """Run one cycle at the estimated block position and angle; returns the step that failed, or None."""
     px, py = PLACE_XY
-    # a square repeats every 90 degrees: near the base some angles are out of reach, so try the other one
-    for yaw in (yaw, yaw - math.copysign(math.pi / 2, yaw)):
-        if arm.move_tcp(x, y, TRAVEL_Z, speed=0.5, yaw=yaw) and arm.move_tcp(x, y, GRASP_Z, speed=0.2, yaw=yaw):
+    # a square repeats every 90 degrees. Carried along the closing axis the block tips between the pads, so try the
+    # angle that closes across the carry first; near the base some angles are out of reach, so the other is the fallback
+    along = lambda a: abs(-math.sin(a) * (px - x) + math.cos(a) * (py - y))
+    for yaw in sorted((yaw, yaw - math.copysign(math.pi / 2, yaw)), key=along):
+        failed = "approach" if not arm.move_tcp(x, y, TRAVEL_Z, speed=0.5, yaw=yaw) else (
+            "descend" if not arm.move_tcp(x, y, GRASP_Z, speed=0.2, yaw=yaw) else None)
+        if not failed:
             break
     else:
-        return "descend"
+        return failed
     width = arm.gripper(BLOCK_HALF_WIDTH - SQUEEZE)
     if width < BLOCK_HALF_WIDTH - SQUEEZE / 2:  # fingers that reach their target have nothing between them
         return f"grasp (fingers closed to {width:.3f})"
