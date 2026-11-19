@@ -103,7 +103,8 @@ class Arm(Node):
         """Move the fingertip midpoint in a straight line to (x, y, z) in world, fingers down, turned yaw about vertical.
 
         Straight lines keep the arm's posture; OMPL pose goals pick random ones, some right on a joint limit.
-        A refused line is retried once at half speed.
+        A refused line is retried at half and quarter speed: near the base the arm is folded and
+        the planner refuses a fast line it accepts slowly.
         """
         c, s = math.cos(yaw / 2), math.sin(yaw / 2)
         bx, by, bz, bw = DOWN_QUAT
@@ -122,8 +123,7 @@ class Arm(Node):
                                             absolute_z_axis_tolerance=0.01)
         orientation.header.frame_id = "world"
         constraints = Constraints(position_constraints=[position], orientation_constraints=[orientation])
-        return (self._run(constraints, "pilz_industrial_motion_planner", "LIN", speed)
-                or self._run(constraints, "pilz_industrial_motion_planner", "LIN", speed / 2))
+        return any(self._run(constraints, "pilz_industrial_motion_planner", "LIN", speed * k) for k in (1, 0.5, 0.25))
 
     def tcp(self):
         """Where the fingertip midpoint really is, from the joint angles Gazebo reports."""
