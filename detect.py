@@ -6,10 +6,12 @@ Usage:
     python detect.py --source clip.mp4
     python detect.py --all           # show all 80 COCO classes, not just household ones
     python detect.py --find "trophy,storage box,mug"   # open-vocabulary: look for anything you name
+    python detect.py --log events.csv   # also append each zone event to a CSV file
 Each object gets a tracking ID. Objects crossing into / out of the yellow zone are counted and
 logged in the terminal; drag with the mouse to redraw the zone. Press q to quit.
 """
 import argparse
+import csv
 import os
 import time
 from collections import Counter
@@ -36,6 +38,7 @@ def main():
                    help="min confidence 0-1 (default 0.5, or 0.25 with --find); raise it to cut wrong labels")
     p.add_argument("--all", action="store_true", help="detect all 80 COCO classes")
     p.add_argument("--find", help='open-vocabulary mode: comma-separated things to look for, e.g. "trophy,storage box,mug"')
+    p.add_argument("--log", metavar="FILE.csv", help="append each zone event (timestamp, class, event) to this CSV file")
     args = p.parse_args()
     if args.conf is None:
         args.conf = 0.25 if args.find else 0.5  # YOLOE scores run lower than COCO YOLO
@@ -65,6 +68,7 @@ def main():
         results = model.track(args.source, stream=True, persist=True, **opts)
 
     counter = ZoneCounter()
+    log = EventLog(args.log) if args.log else None
     drag = {"counter": counter, "start": None}
     cv2.namedWindow(window)
     cv2.setMouseCallback(window, on_mouse, drag)
@@ -82,6 +86,8 @@ def main():
                 event = counter.update(tid, name, (x1 + x2) / 2, (y1 + y2) / 2)
                 if event:
                     print(f"{time.strftime('%H:%M:%S')}  {name} #{tid} {event} the zone", flush=True)
+                    if log:
+                        log.write(name, event)
 
         counts = Counter(model.names[int(c)] for c in result.boxes.cls.tolist())
         summary = "  ".join(f"{n}: {k}" for n, k in sorted(counts.items())) or "nothing detected"
@@ -99,6 +105,8 @@ def main():
         if cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1:  # closed with the X button
             break
     results.close()  # releases the camera even when we stop early
+    if log:
+        log.close()
     cv2.destroyAllWindows()
 
 
@@ -124,6 +132,23 @@ class ZoneCounter:
             return None  # first sighting only sets the baseline; just real crossings count
         (self.entered if now else self.left)[name] += 1
         return "entered" if now else "left"
+
+
+class EventLog:
+    """Appends one (timestamp, class, event) row per zone event to a CSV file."""
+
+    def __init__(self, path):
+        self.file = open(path, "a", newline="", encoding="utf-8")
+        self.writer = csv.writer(self.file)
+        if self.file.tell() == 0:
+            self.writer.writerow(["timestamp", "class", "event"])
+
+    def write(self, name, event):
+        self.writer.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), name, event])
+        self.file.flush()  # keep the log intact if the run is killed
+
+    def close(self):
+        self.file.close()
 
 
 def on_mouse(event, x, y, flags, drag):

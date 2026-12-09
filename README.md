@@ -54,11 +54,14 @@ the on-screen `in:` / `out:` tallies update and the terminal logs the event:
 14:02:19  person #1 entered the zone
 ```
 
+Add `--log events.csv` to also append each event as a row (`timestamp,class,event`, with a
+header on a new file) using Python's `csv` module, e.g. `2026-12-08 14:02:11,cup,left`.
+
 Drag with the mouse in the window to redraw the zone (e.g. around your desk or a doorway).
 An object first seen already inside the zone isn't counted until it actually crosses the edge.
 Tracking costs a little speed (~7 fps with `yolo11s.pt`).
 
-Run the counting self-check with `python test_zone.py`.
+Run the counting self-check with `python test_zone.py` and the CSV log check with `python test_eventlog.py`.
 
 ## Pan-tilt follower
 
