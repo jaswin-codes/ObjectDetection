@@ -1,4 +1,9 @@
-"""Self-check for the zone counter. Run: python test_zone.py"""
+"""Self-check for the zone counter. Run: python test_zone.py (needs no webcam or model)"""
+import sys
+import types
+
+for name in ("cv2", "ultralytics"):  # detect.py imports these at top level; the counter needs neither
+    sys.modules.setdefault(name, types.SimpleNamespace(YOLO=None, YOLOE=None))
 from detect import ZoneCounter
 
 z = ZoneCounter()

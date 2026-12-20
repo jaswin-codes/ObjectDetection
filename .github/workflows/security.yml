@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # No schedule: this repo is private and Actions minutes are capped.
   workflow_dispatch:
 
 permissions:
