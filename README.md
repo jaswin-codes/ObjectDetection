@@ -1,7 +1,34 @@
 # ObjectDetection
 
-Real-time object detection from a webcam using a pretrained YOLO11 model (COCO dataset).
-Recognises people and everyday household items: bottle, book, cup, chair, laptop, phone, remote, etc.
+[![tests](https://github.com/jaswin-codes/ObjectDetection/actions/workflows/tests.yml/badge.svg)](https://github.com/jaswin-codes/ObjectDetection/actions/workflows/tests.yml)
+
+From a webcam that names what it sees to a robot arm that picks up what it sees.
+It started as a YOLO object detector, then learned to steer a pan-tilt camera, and now guides a simulated Panda arm that finds a block with a camera, grasps it and sets it down.
+
+Python · YOLO11 and YOLOE · OpenCV · ROS 2 Jazzy · MoveIt 2 · Gazebo · Arduino firmware · built with Claude Code
+
+**Demo video (1 min 15 s): [youtu.be/D7uKQjTUbdo](https://youtu.be/D7uKQjTUbdo)**
+
+The video runs the real code, but its moving scenes are simulated and no webcam was used.
+
+| See: detect, track, count | Follow: keep a person centred | Pick: camera-guided arm |
+|---|---|---|
+| ![Person tracked through a counting zone](docs/showcase/1-detect.png) | ![Pan-tilt camera following a walker](docs/showcase/2-follow.png) | ![Panda arm carrying a red block](docs/showcase/3-pick.png) |
+
+| Part | Measured result |
+|---|---|
+| Arm, 60 picks from random positions and angles | 60 of 60 in simulation, 59 within 3 mm of the target, one 8.7 mm off |
+| Block position from the camera | 0.6 mm mean error, 1.2 mm worst, over 20 spots |
+| Follower | 30-32 px mean error in a 640 px frame, against 177 px with the camera held still |
+
+The arm and the follower have only run in simulation. The Arduino and real-mount code is written but not yet tested on hardware.
+
+## How it was built
+
+Jaswin Chinthala built it with Claude Code, starting in November 2026.
+On a real webcam the first version called trophies "bottles", because YOLO only knows 80 classes, so it gained an open-vocabulary mode where you type what to look for.
+The follower and arm were then built in Gazebo before buying hardware.
+The hardest bug was the arm dropping about 1 block in 10 well off target: tracing the block's tilt showed it pivoting between the finger pads, and the fix was to grip at its centre and close across the direction of travel.
 
 ## Setup
 
@@ -94,7 +121,7 @@ A Gazebo model of the pan-tilt camera watching a person walk back and forth (ROS
 From PowerShell:
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_sim.sh
+wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/ObjectDetection/ros2/run_sim.sh
 ```
 
 | Topic | Type | Use |
@@ -115,7 +142,7 @@ The detector needs `ultralytics` in a WSL virtual environment at `~/pan_tilt_ven
 message libraries are built against NumPy 1.x.
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_sim.sh follow:=true delay:=0.3
+wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/ObjectDetection/ros2/run_sim.sh follow:=true delay:=0.3
 ```
 
 `delay` adds control lag in seconds (default 0), `gain` sets how much of the error is corrected per frame (default 0.8),
@@ -148,7 +175,7 @@ The detector and controller are the same nodes as the simulation. `camera_node.p
 Flash `firmware/pan_tilt` to the Arduino, wire it as in the pan-tilt section, start the phone camera stream, then run:
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_real.sh port:=COM5 source:=http://PHONE_IP:4747/video
+wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/ObjectDetection/ros2/run_real.sh port:=COM5 source:=http://PHONE_IP:4747/video
 ```
 
 Close the Arduino Serial Monitor first, because only one program can hold the port. On first run, keep the mount clear
@@ -167,7 +194,7 @@ of anything it could hit. The servo jumps to its new angle at full speed.
 A Panda arm planned by MoveIt 2 in Gazebo, with a table, a red block and a fixed overhead camera. Needs `ros-jazzy-moveit`, `ros-jazzy-moveit-resources-panda-moveit-config`, `ros-jazzy-ros2-controllers` and `ros-jazzy-gz-ros2-control`.
 
 ```powershell
-wsl -d Ubuntu-24.04 -- env LAUNCH_PACKAGE=arm_sim LAUNCH_FILE=arm.launch.py bash /mnt/c/Users/jaswi/Downloads/Projects/vision-lab/ros2/run_sim.sh headless:=true
+wsl -d Ubuntu-24.04 -- env LAUNCH_PACKAGE=arm_sim LAUNCH_FILE=arm.launch.py bash /mnt/c/path/to/ObjectDetection/ros2/run_sim.sh headless:=true
 ```
 
 About a minute after launch, in a second terminal, plan and move the arm, then find the block in the camera image:
@@ -187,6 +214,7 @@ wsl -d Ubuntu-24.04 -- bash -c 'source ~/pan_tilt_ws/install/setup.bash; ros2 ru
 ```
 
 `calibrate.py` places the block at nine known spots to fit the pixel-to-table homography and saves it to `~/.ros/arm_sim_homography.json`. The picks use real contact and friction, with no attaching the block to the gripper.
+The block finder has its own check that needs no simulator: `python test_block_vision.py`.
 
 | Check | Measured |
 |---|---|
