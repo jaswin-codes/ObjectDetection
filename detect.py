@@ -28,6 +28,9 @@ HOUSEHOLD = {
     "hair drier", "backpack", "umbrella", "handbag", "banana", "apple", "orange",
 }
 
+# The still-image formats Ultralytics reads; any other file is played as video.
+IMAGE_SUFFIXES = (".avif", ".bmp", ".dng", ".heic", ".heif", ".jp2", ".jpeg", ".jpg", ".mpo", ".png", ".tif", ".tiff", ".webp")
+
 
 def main():
     p = argparse.ArgumentParser()
@@ -53,7 +56,7 @@ def main():
     else:
         model = YOLO(args.model)
         classes = None if args.all else [i for i, n in model.names.items() if n in HOUSEHOLD]
-    is_image = args.source.lower().endswith((".jpg", ".jpeg", ".png"))
+    is_image = args.source.lower().endswith(IMAGE_SUFFIXES)
     window = "vision-lab (q to quit)"
     opts = dict(conf=args.conf, classes=classes, verbose=False)
 

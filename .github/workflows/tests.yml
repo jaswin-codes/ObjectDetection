@@ -27,6 +27,6 @@ jobs:
       - run: pip install numpy opencv-python-headless
       # Plain assert scripts. The ROS 2 and Gazebo checks need a simulator and run locally.
       - run: |
-          for t in test_zone test_eventlog test_follow test_block_vision; do
+          for t in test_zone test_eventlog test_follow test_block_vision test_image_source; do
             echo "== $t"; python $t.py
           done
