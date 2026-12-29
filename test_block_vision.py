@@ -36,4 +36,12 @@ assert find_block(np.full((480, 640, 3), 200, np.uint8)) is None  # empty table
 speck = np.full((480, 640, 3), 200, np.uint8)
 speck[10:15, 10:15] = (230, 0, 0)
 assert find_block(speck) is None  # too small to be the block
+
+# Bad calibrations must be refused, not saved: pixels on a slanted line, and a block that never really moved.
+for bad in ([(100 + 20 * i, 200 + 7 * i) for i in range(9)], [(320 + 0.01 * (i % 3), 240 + 0.013 * (i % 2)) for i in range(9)]):
+    try:
+        fit_homography(bad, spots)
+    except ValueError:
+        continue
+    raise AssertionError(f"accepted degenerate pixels {bad}")
 print("block vision OK")

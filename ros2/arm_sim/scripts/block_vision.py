@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 HOMOGRAPHY_PATH = os.path.expanduser("~/.ros/arm_sim_homography.json")
+MAX_FIT_ERROR = 0.01  # metres, the same bar calibrate.py sets for its test spots
 
 
 def _red_mask(rgb):
@@ -35,6 +36,10 @@ def fit_homography(pixels, table_points):
     H, _ = cv2.findHomography(np.array(pixels, float), np.array(table_points, float))
     if H is None:
         raise ValueError("calibration points are degenerate")
+    # findHomography still returns a matrix for most collinear or bunched points, but it can't map them back
+    worst = max(np.hypot(*np.subtract(pixel_to_table(H, p), t)) for p, t in zip(pixels, table_points))
+    if not worst <= MAX_FIT_ERROR:  # also catches NaN
+        raise ValueError(f"calibration misses its own points by up to {worst * 1000:.0f} mm")
     return H
 
 
