@@ -1,6 +1,6 @@
-# ObjectDetection
+# Vision-guided arm
 
-[![tests](https://github.com/jaswin-codes/ObjectDetection/actions/workflows/tests.yml/badge.svg)](https://github.com/jaswin-codes/ObjectDetection/actions/workflows/tests.yml)
+[![tests](https://github.com/jaswin-codes/vision-guided-arm/actions/workflows/tests.yml/badge.svg)](https://github.com/jaswin-codes/vision-guided-arm/actions/workflows/tests.yml)
 
 From a webcam that names what it sees to a robot arm that picks up what it sees.
 It started as a YOLO object detector, then learned to steer a pan-tilt camera, and now guides a simulated Panda arm that finds a block with a camera, grasps it and sets it down.
@@ -121,7 +121,7 @@ A Gazebo model of the pan-tilt camera watching a person walk back and forth (ROS
 From PowerShell:
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/ObjectDetection/ros2/run_sim.sh
+wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/vision-guided-arm/ros2/run_sim.sh
 ```
 
 | Topic | Type | Use |
@@ -142,7 +142,7 @@ The detector needs `ultralytics` in a WSL virtual environment at `~/pan_tilt_ven
 message libraries are built against NumPy 1.x.
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/ObjectDetection/ros2/run_sim.sh follow:=true delay:=0.3
+wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/vision-guided-arm/ros2/run_sim.sh follow:=true delay:=0.3
 ```
 
 `delay` adds control lag in seconds (default 0), `gain` sets how much of the error is corrected per frame (default 0.8),
@@ -175,7 +175,7 @@ The detector and controller are the same nodes as the simulation. `camera_node.p
 Flash `firmware/pan_tilt` to the Arduino, wire it as in the pan-tilt section, start the phone camera stream, then run:
 
 ```bash
-wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/ObjectDetection/ros2/run_real.sh port:=COM5 source:=http://PHONE_IP:4747/video
+wsl -d Ubuntu-24.04 -- bash /mnt/c/path/to/vision-guided-arm/ros2/run_real.sh port:=COM5 source:=http://PHONE_IP:4747/video
 ```
 
 Close the Arduino Serial Monitor first, because only one program can hold the port. On first run, keep the mount clear
@@ -194,7 +194,7 @@ of anything it could hit. The servo jumps to its new angle at full speed.
 A Panda arm planned by MoveIt 2 in Gazebo, with a table, a red block and a fixed overhead camera. Needs `ros-jazzy-moveit`, `ros-jazzy-moveit-resources-panda-moveit-config`, `ros-jazzy-ros2-controllers` and `ros-jazzy-gz-ros2-control`.
 
 ```powershell
-wsl -d Ubuntu-24.04 -- env LAUNCH_PACKAGE=arm_sim LAUNCH_FILE=arm.launch.py bash /mnt/c/path/to/ObjectDetection/ros2/run_sim.sh headless:=true
+wsl -d Ubuntu-24.04 -- env LAUNCH_PACKAGE=arm_sim LAUNCH_FILE=arm.launch.py bash /mnt/c/path/to/vision-guided-arm/ros2/run_sim.sh headless:=true
 ```
 
 About a minute after launch, in a second terminal, plan and move the arm, then find the block in the camera image:
@@ -224,6 +224,7 @@ The block finder has its own check that needs no simulator: `python test_block_v
 | Pick and place, 2 × 10 random positions and random block angles | 20 of 20 (seeds 42 and 7), all within 3 mm of the target, worst 2.0 mm |
 | Pick and place, 30 fixed random positions (seed 101) | 30 of 30, none over 5 mm, worst 2.7 mm, largest tilt 11° |
 | Pick and place, 30 fixed random positions (seed 202) | 30 of 30, one at 8.7 mm after a 90° tip (10 replays of that pose were clean), the rest within 2.8 mm, largest other tilt 7° |
+| Recheck on 31 December 2026, seed 42 (one run of 10, one stopped after 7) | 17 of 17 placed: 16 within 2.2 mm, one 10.0 mm off, so the occasional larger miss still happens |
 | Block angle from the camera, 20 trials | Worst error 0.7° |
 
 The camera gives the block's angle from its outline, and the gripper turns to match; a square repeats every 90°, so angles run from -45° to 45°. The gripper opens to 35 mm per finger, not the 40 mm joint limit: a finger parked on its limit sometimes ignored the next close command in Gazebo, and at negative block angles the other finger shoved the block 10 mm off-centre. The fingers also aim only 3 mm inside the block's width: aimed 10 mm inside, both pushed at full force and the block wandered up to 10 mm off-centre during the lift. With both fixes, most picks land 1.9 mm from the target: the grasp settles with the block about 1.9 mm toward one finger. About 1 pick in 10 used to land 7 to 37 mm off, seemingly when the fingers opened. Tracing the block's tilt showed the real cause: gripped 5 mm above its centre, the block sometimes pivoted between the pads during a lift or lower (up to 83°) and fell over on release. Opening the fingers slowly or carrying the block more slowly did not help. Gripping at the block's centre, so the 20 mm pads straddle it, removed the big jumps: none over 5 mm in the 30 traced picks of seed 101 or of seed 202, and the worst of the standard 2 × 10 was 10.6 mm. The block can still tip in the grip, rarely: 2 picks of 60 tilted 9° and 11°, and one tipped 90° and landed 8.7 mm off (seed 202 pick 17); replaying that pose 10 times gave no tip. The cause of the tip: when the carry runs along the closing axis, the block pivots about the line between the pads. A square repeats every 90°, so the picker now grasps at whichever of the two equivalent angles closes across the carry; before this, a replay of one start tilted the block in 3 of 8 runs. A block near the base (x about 0.33 m) at a large angle (about 40°) was refused by the straight-line descent. This is not a joint limit: the folded wrist (joint 4 near -2.93 rad, limit -3.07) is near-singular there, joints 1, 3, 5 and 7 swing and reverse during the descent, and the planner refuses a fast line it accepts at about a quarter of the speed. A refused line is therefore retried at half and quarter speed, and if the approach or descent still fails the other grasp angle is tried; in 60 traced picks the angle fallback was never needed. Samples are small (6 to 10 replays per condition), so the tip rate is a few percent at most, not zero. The simulation slows to between 0.15 and 0.9× real time during a run.
@@ -232,3 +233,7 @@ The camera gives the block's angle from its outline, and the gripper turns to ma
 
 - Train a custom model on your own objects (Roboflow dataset + `yolo train`)
 - Run on a Raspberry Pi / Jetson with a USB camera
+
+## License
+
+AGPL-3.0, see [LICENSE](LICENSE). The detector is built on Ultralytics YOLO, which is AGPL-3.0.
