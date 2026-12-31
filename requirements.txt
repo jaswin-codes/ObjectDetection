@@ -1,4 +1,4 @@
-ultralytics>=8.4.207
+ultralytics>=8.4.220
 opencv-python
 lap  # used by the object tracker
 # text encoder for --find (YOLOE open-vocabulary mode)
