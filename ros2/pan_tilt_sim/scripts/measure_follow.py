@@ -37,6 +37,9 @@ def main():
     x = [abs(p.x) * WIDTH for p in seen]
     y = [abs(p.y) * HEIGHT for p in seen]
     wall = time.monotonic() - start[1]
+    if not seen:  # nothing to average, but a total loss is still a result
+        print(f"frames {len(sample)}  lost 100.0%")
+        return
     print(f"frames {len(sample)} ({len(sample) / WINDOW:.1f}/s sim)  lost {100 * (1 - len(seen) / len(sample)):.1f}%  "
           f"mean |x| {sum(x) / len(x):.1f} px  max |x| {max(x):.1f} px  mean |y| {sum(y) / len(y):.1f} px  "
           f"real-time factor {WINDOW / wall:.2f}")
